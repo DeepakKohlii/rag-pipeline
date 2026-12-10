@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import { env } from "./env.js";
 import { healthRouter } from "./routes/health.js";
 import { authRouter } from "./routes/auth.js";
+import { documentsRouter, uploadErrorHandler } from "./routes/documents.js";
 
 export function createApp() {
   const app = express();
@@ -18,6 +19,7 @@ export function createApp() {
 
   app.use("/health", healthRouter);
   app.use("/auth", authRouter);
+  app.use("/documents", documentsRouter, uploadErrorHandler);
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
     console.error(err);
