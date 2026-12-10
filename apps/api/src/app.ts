@@ -1,19 +1,29 @@
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env } from "./env.js";
 import { healthRouter } from "./routes/health.js";
+import { authRouter } from "./routes/auth.js";
 
 export function createApp() {
   const app = express();
 
+  // Behind Render's proxy: needed for correct client IPs (rate limiting) and secure cookies.
+  app.set("trust proxy", 1);
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
   app.use("/health", healthRouter);
+  app.use("/auth", authRouter);
+
+  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+    console.error(err);
+    res.status(500).json({ error: "Something went wrong" });
+  };
+  app.use(onError);
 
   return app;
 }

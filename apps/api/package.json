@@ -7,14 +7,20 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "node --env-file-if-exists=../../.env ./node_modules/drizzle-kit/bin.cjs generate",
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate.ts"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
     "@rag/shared": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
+    "drizzle-orm": "^0.45.4",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
     "helmet": "^8.1.0",
+    "postgres": "^4.3.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
@@ -22,6 +28,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/node": "^22.0.0",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0"
   }

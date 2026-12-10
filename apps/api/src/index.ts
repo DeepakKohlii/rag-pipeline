@@ -1,6 +1,9 @@
 import { createApp } from "./app.js";
-import { env } from "./env.js";
+import { runMigrations } from "./db/migrate.js";
+import { port } from "./env.js";
 
-createApp().listen(env.API_PORT, () => {
-  console.log(`api listening on http://localhost:${env.API_PORT}`);
+await runMigrations();
+
+createApp().listen(port, () => {
+  console.log(`api listening on http://localhost:${port}`);
 });

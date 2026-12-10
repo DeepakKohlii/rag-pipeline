@@ -1,12 +1,14 @@
 import { z } from "zod";
 
 const EnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  PORT: z.coerce.number().optional(),
   API_PORT: z.coerce.number().default(4000),
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
-  DATABASE_URL: z.string().optional(),
-  JWT_SECRET: z.string().optional(),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  EMBEDDINGS_API_KEY: z.string().optional(),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
 });
 
 export const env = EnvSchema.parse(process.env);
+export const isProd = env.NODE_ENV === "production";
+// Render and most hosts inject PORT; fall back to API_PORT locally.
+export const port = env.PORT ?? env.API_PORT;
