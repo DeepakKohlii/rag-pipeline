@@ -28,3 +28,6 @@ data/
 # test
 coverage/
 next-env.d.ts
+
+# local embedding model cache
+apps/api/.models/

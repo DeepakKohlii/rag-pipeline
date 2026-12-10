@@ -6,6 +6,8 @@ const EnvSchema = z.object({
   API_PORT: z.coerce.number().default(4000),
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  MODEL_CACHE_DIR: z.string().optional(),
+  MAX_UPLOAD_MB: z.coerce.number().default(20),
 });
 
 export const env = EnvSchema.parse(process.env);
