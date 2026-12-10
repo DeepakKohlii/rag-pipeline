@@ -1,19 +1,43 @@
 "use client";
 
+import type { DocumentDto, ListDocumentsResponse, MeResponse, PublicUser } from "@rag/shared";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import type { MeResponse, PublicUser } from "@rag/shared";
+import { useCallback, useEffect, useState } from "react";
+import { DocumentList } from "@/components/DocumentList";
+import { UploadBox } from "@/components/UploadBox";
 import { api } from "@/lib/api";
 
 export default function AppHome() {
   const router = useRouter();
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [docs, setDocs] = useState<DocumentDto[] | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api<ListDocumentsResponse>("/documents");
+      setDocs(r.documents);
+    } catch {
+      /* keep last list; auth failures are handled by /me */
+    }
+  }, []);
 
   useEffect(() => {
     api<MeResponse>("/auth/me")
-      .then((r) => setUser(r.user))
+      .then((r) => {
+        setUser(r.user);
+        void load();
+      })
       .catch(() => router.replace("/login"));
-  }, [router]);
+  }, [router, load]);
+
+  // Poll while anything is still being indexed.
+  const indexing = docs?.some((d) => d.current?.status === "processing");
+  useEffect(() => {
+    if (!indexing) return;
+    const t = setInterval(load, 2000);
+    return () => clearInterval(t);
+  }, [indexing, load]);
 
   async function logout() {
     await api("/auth/logout", { method: "POST" });
@@ -33,7 +57,9 @@ export default function AppHome() {
           </button>
         </div>
       </header>
-      <p className="text-zinc-600">Upload and chat come next.</p>
+      <UploadBox onUploaded={load} onError={setNotice} />
+      {notice && <p className="whitespace-pre-line rounded-md bg-zinc-50 p-3 text-sm text-zinc-700">{notice}</p>}
+      {docs && <DocumentList documents={docs} onChange={load} onError={setNotice} />}
     </main>
   );
 }
