@@ -12,7 +12,8 @@ export function createApp() {
   const app = express();
 
   // Behind Render's proxy: needed for correct client IPs (rate limiting) and secure cookies.
-  app.set("trust proxy", 1);
+  // Lets rate limits see the real client address behind our own proxies, and no further.
+  app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
   app.use(express.json({ limit: "1mb" }));

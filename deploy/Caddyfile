@@ -1,0 +1,27 @@
+# Automatic HTTPS (Let's Encrypt) for PUBLIC_HOST, e.g. 1-2-3-4.sslip.io when there's no domain.
+{$PUBLIC_HOST} {
+	# Compress pages and assets, but never the chat's server-sent events (they must stream).
+	encode gzip {
+		match {
+			header Content-Type text/html*
+			header Content-Type text/css*
+			header Content-Type application/javascript*
+			header Content-Type application/json*
+		}
+	}
+
+	# API calls go straight to the API: the Next.js rewrite would cap uploads at 10 MB and add a hop.
+	# Same host, so the session cookie is still first-party.
+	handle_path /api/* {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy api:4000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

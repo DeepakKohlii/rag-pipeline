@@ -13,6 +13,8 @@ const EnvSchema = z.object({
     .default("")
     .transform((s) => s.split(",").map((k) => k.trim()).filter(Boolean)),
   GROQ_MODEL: z.string().default("openai/gpt-oss-120b"),
+  /** How many reverse proxies sit in front of the API (Caddy + Next.js in production). */
+  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
 });
 
 export const env = EnvSchema.parse(process.env);
