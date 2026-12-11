@@ -4,6 +4,7 @@ import type { UploadResponse } from "@rag/shared";
 import { ACCEPTED_FILE_TYPES } from "@rag/shared";
 import { useState } from "react";
 import { uploadFile } from "@/lib/api";
+import { UploadIcon } from "./icons";
 
 export function UploadBox({ onUploaded, onError }: { onUploaded: () => void; onError: (msg: string | null) => void }) {
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,7 @@ export function UploadBox({ onUploaded, onError }: { onUploaded: () => void; onE
   }
 
   return (
+    <div>
     <label
       onDragOver={(e) => {
         e.preventDefault();
@@ -41,9 +43,9 @@ export function UploadBox({ onUploaded, onError }: { onUploaded: () => void; onE
         setDrag(false);
         void send(e.dataTransfer.files);
       }}
-      className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed p-5 text-center text-sm transition ${
-        drag ? "border-zinc-900 bg-zinc-50" : "border-zinc-300 hover:border-zinc-400"
-      }`}
+      className={`group flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3 transition ${
+        drag ? "border-zinc-950 bg-white" : "border-zinc-300 bg-white/60 hover:border-zinc-400 hover:bg-white"
+      } ${busy ? "pointer-events-none opacity-70" : ""}`}
     >
       <input
         type="file"
@@ -56,8 +58,19 @@ export function UploadBox({ onUploaded, onError }: { onUploaded: () => void; onE
           e.target.value = "";
         }}
       />
-      <span className="font-medium">{busy ? "Uploading…" : "Drop files here or click to upload"}</span>
-      <span className="text-xs text-zinc-500">PDF, .docx, .txt, .md · max 20 MB<br />Same file name replaces the old version</span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition group-hover:border-zinc-300">
+        {busy ? (
+          <span className="size-4 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-950" />
+        ) : (
+          <UploadIcon />
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{busy ? "Uploading…" : drag ? "Drop to upload" : "Upload documents"}</span>
+        <span className="block text-xs text-zinc-500">PDF, DOCX, TXT, MD · up to 20 MB</span>
+      </span>
     </label>
+    <p className="mt-1.5 px-1 text-[11px] text-zinc-400">Same file name replaces the old version.</p>
+    </div>
   );
 }

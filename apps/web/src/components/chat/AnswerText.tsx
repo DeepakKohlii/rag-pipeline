@@ -15,9 +15,13 @@ export function AnswerText({
   sourceCount: number;
   onCite: (n: number) => void;
 }) {
-  const blocks = text.trim().split(/\n{2,}/);
+  // gpt-oss sometimes writes its native reference style, e.g. [2†L1-L4]; show it as [2].
+  const blocks = text
+    .replace(/\[(\d+)†[^\]\n]*\]/g, "[$1]")
+    .trim()
+    .split(/\n{2,}/);
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {blocks.map((block, i) => {
         const lines = block.split("\n").filter((l) => l.trim());
         const isList = lines.length > 0 && lines.every((l) => /^\s*([-*•]|\d+\.)\s+/.test(l));
@@ -64,7 +68,7 @@ function Inline({ text, sourceCount, onCite }: { text: string; sourceCount: numb
                   <button
                     key={n}
                     onClick={() => onCite(n)}
-                    className="mx-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded bg-zinc-200 px-1 align-text-top text-[11px] font-semibold text-zinc-700 hover:bg-zinc-900 hover:text-white"
+                    className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] bg-zinc-200 px-1 align-[2px] text-[10px] font-semibold text-zinc-800 transition hover:bg-zinc-950 hover:text-white"
                     title={`Show source ${n}`}
                   >
                     {n}

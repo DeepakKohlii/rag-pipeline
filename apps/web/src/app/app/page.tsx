@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Chat } from "@/components/chat/Chat";
 import { DocumentList } from "@/components/DocumentList";
 import { UploadBox } from "@/components/UploadBox";
+import { Logo, XIcon } from "@/components/icons";
 import { api } from "@/lib/api";
 
 export default function AppHome() {
@@ -45,25 +46,63 @@ export default function AppHome() {
     router.replace("/login");
   }
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <div className="grid h-screen place-items-center">
+        <span className="size-5 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-950" />
+      </div>
+    );
+  }
+
+  const ready = docs?.filter((d) => d.current?.status === "ready").length ?? 0;
 
   return (
-    <div className="flex h-screen flex-col">
-      <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-3">
-        <h1 className="font-semibold">Chat with your documents</h1>
-        <div className="flex items-center gap-3 text-sm text-zinc-600">
-          <span>{user.email}</span>
-          <button onClick={logout} className="rounded-md border border-zinc-300 px-3 py-1.5 hover:bg-zinc-50">
+    <div className="flex h-screen flex-col bg-white">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200 px-4">
+        <Logo />
+        <div className="flex items-center gap-3">
+          <span className="hidden items-center gap-2 text-sm text-zinc-600 sm:flex">
+            <span className="grid size-7 place-items-center rounded-full bg-zinc-100 text-xs font-semibold uppercase text-zinc-700">
+              {user.email[0]}
+            </span>
+            {user.email}
+          </span>
+          <button
+            onClick={logout}
+            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+          >
             Sign out
           </button>
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-r border-zinc-200 p-4">
-          <h2 className="text-sm font-semibold text-zinc-700">Your documents</h2>
+        <aside className="scroll-thin flex w-72 shrink-0 flex-col gap-4 xl:w-80 overflow-y-auto border-r border-zinc-200 bg-zinc-50/70 p-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold">Documents</h2>
+            {docs && docs.length > 0 && (
+              <span className="text-xs text-zinc-500">
+                {ready} of {docs.length} ready
+              </span>
+            )}
+          </div>
           <UploadBox onUploaded={load} onError={setNotice} />
-          {notice && <p className="whitespace-pre-line rounded-md bg-zinc-50 p-2 text-xs text-zinc-700">{notice}</p>}
-          {docs && <DocumentList documents={docs} onChange={load} onError={setNotice} />}
+          {notice && (
+            <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-700">
+              <p className="flex-1 whitespace-pre-line">{notice}</p>
+              <button onClick={() => setNotice(null)} aria-label="Dismiss" className="text-zinc-400 hover:text-zinc-950">
+                <XIcon width={14} height={14} />
+              </button>
+            </div>
+          )}
+          {docs ? (
+            <DocumentList documents={docs} onChange={load} onError={setNotice} />
+          ) : (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-16 animate-pulse rounded-xl bg-zinc-200/60" />
+              ))}
+            </div>
+          )}
         </aside>
         <main className="min-w-0 flex-1">
           <Chat documents={docs ?? []} />

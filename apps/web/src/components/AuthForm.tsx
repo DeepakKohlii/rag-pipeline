@@ -5,18 +5,37 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { MeResponse } from "@rag/shared";
 import { api } from "@/lib/api";
+import { Logo } from "./icons";
 
 type Mode = "login" | "signup";
 
-const copy: Record<Mode, { title: string; cta: string; alt: string; altHref: string; altCta: string }> = {
-  login: { title: "Sign in", cta: "Sign in", alt: "No account yet?", altHref: "/signup", altCta: "Create one" },
-  signup: { title: "Create your account", cta: "Sign up", alt: "Already have an account?", altHref: "/login", altCta: "Sign in" },
+const copy: Record<Mode, { title: string; sub: string; cta: string; alt: string; altHref: string; altCta: string }> = {
+  login: {
+    title: "Welcome back",
+    sub: "Sign in to your documents.",
+    cta: "Sign in",
+    alt: "No account yet?",
+    altHref: "/signup",
+    altCta: "Create one",
+  },
+  signup: {
+    title: "Create your account",
+    sub: "Upload documents and start asking questions.",
+    cta: "Create account",
+    alt: "Already have an account?",
+    altHref: "/login",
+    altCta: "Sign in",
+  },
 };
+
+const inputCls =
+  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-zinc-400 focus:border-zinc-950 focus:ring-4 focus:ring-zinc-950/5";
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [show, setShow] = useState(false);
   const c = copy[mode];
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -37,30 +56,67 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-6">
-      <h1 className="text-2xl font-semibold">{c.title}</h1>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm">
-          Email
-          <input name="email" type="email" required autoComplete="email"
-            className="rounded-md border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900" />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Password
-          <input name="password" type="password" required minLength={mode === "signup" ? 8 : undefined}
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            className="rounded-md border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-900" />
-        </label>
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        <button type="submit" disabled={pending}
-          className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
-          {pending ? "…" : c.cta}
-        </button>
-      </form>
-      <p className="text-sm text-zinc-600">
-        {c.alt}{" "}
-        <Link href={c.altHref} className="font-medium text-zinc-900 underline">{c.altCta}</Link>
-      </p>
-    </main>
+    <div className="relative flex min-h-screen flex-col">
+      <div className="bg-grid pointer-events-none absolute inset-0" />
+      <header className="relative px-6 py-5">
+        <Link href="/">
+          <Logo />
+        </Link>
+      </header>
+
+      <main className="relative flex flex-1 items-center justify-center px-6 pb-24">
+        <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 shadow-[0_20px_60px_-24px_rgba(0,0,0,0.2)]">
+          <h1 className="text-xl font-semibold tracking-tight">{c.title}</h1>
+          <p className="mt-1 text-sm text-zinc-500">{c.sub}</p>
+
+          <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Email
+              <input name="email" type="email" required autoComplete="email" placeholder="you@company.com" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Password
+              <span className="relative">
+                <input
+                  name="password"
+                  type={show ? "text" : "password"}
+                  required
+                  minLength={mode === "signup" ? 8 : undefined}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
+                  className={`${inputCls} pr-14`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow((s) => !s)}
+                  className="absolute inset-y-0 right-0 px-3 text-xs font-normal text-zinc-500 hover:text-zinc-950"
+                >
+                  {show ? "Hide" : "Show"}
+                </button>
+              </span>
+            </label>
+            {error && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={pending}
+              className="mt-1 rounded-lg bg-zinc-950 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+            >
+              {pending ? (mode === "signup" ? "Creating account…" : "Signing in…") : c.cta}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-zinc-500">
+            {c.alt}{" "}
+            <Link href={c.altHref} className="font-medium text-zinc-950 underline-offset-4 hover:underline">
+              {c.altCta}
+            </Link>
+          </p>
+        </div>
+      </main>
+    </div>
   );
 }
