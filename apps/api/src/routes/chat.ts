@@ -77,7 +77,7 @@ chatRouter.post("/", limiter, async (req, res) => {
 
     if (plan?.kind === "library") {
       send(res, { type: "sources", sources: [], searchedQuery: query });
-      for await (const piece of stream(buildLibraryMessages(query, await libraryOverview(userId), history), abort.signal)) {
+      for await (const piece of stream(buildLibraryMessages(question, query, await libraryOverview(userId), history), abort.signal)) {
         send(res, { type: "token", text: piece });
       }
       send(res, { type: "done", notFound: false, cited: [], unverified: false });

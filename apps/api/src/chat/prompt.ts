@@ -1,5 +1,6 @@
 import type { LlmMessage } from "./groq.js";
 import type { RetrievedChunk } from "./retrieve.js";
+import { lastExchange } from "./plan.js";
 
 export const NOT_FOUND_MARKER = "[[NOT_FOUND]]";
 export const CHAT_MARKER = "[[CHAT]]";
@@ -57,20 +58,23 @@ export const normalizeCitations = (s: string) => normalizeBrackets(s).replace(/\
 
 /** Questions about the document collection itself ("how many PDFs do I have?"), answered from metadata. */
 export function buildLibraryMessages(
-  question: string,
+  message: string,
+  standalone: string,
   library: string,
   history: { role: string; content: string }[] = [],
 ): LlmMessage[] {
-  const convo = history
-    .slice(-4)
-    .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 600)}`)
-    .join("\n");
+  // Only the latest exchange, not the whole chat: with older turns in view the model tends to copy
+  // how an earlier, identical message ("name") was answered instead of following the latest filter.
+  const meaning = standalone !== message ? ` (meaning: ${standalone})` : "";
   return [
     {
       role: "system",
       content:
-        "You answer questions about the list of documents a user has uploaded to DocChat, using only the list provided. Be brief and direct; list file names when useful (as plain text, not italics). A file's type is its final extension only (\"report.md.pdf\" is a PDF). Keep any filter from the conversation: if the user just asked about .md files, a follow-up like \"names?\" means the .md files only. Don't add citations. If the list can't answer it, say so.",
+        "You answer questions about the list of documents a user has uploaded to DocChat, using only the list provided. Be brief and direct; list file names when useful (as plain text, not italics). A file's type is its final extension only (\"report.md.pdf\" is a PDF). Apply every filter in the question exactly: if it asks about .md files, mention only .md files. Don't add citations. If the list can't answer it, say so.",
     },
-    { role: "user", content: `The user's documents:\n${library}\n\n${convo ? `Recent conversation:\n${convo}\n\n` : ""}Question: ${question}` },
+    {
+      role: "user",
+      content: `The user's documents:\n${library}\n\n${lastExchange(history)}Latest message: ${message}${meaning}`,
+    },
   ];
 }

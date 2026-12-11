@@ -29,6 +29,18 @@ Given the user's document names, the recent conversation and the latest message,
 const DOC_WORDS = /\b(pdfs?|docx?|documents?|files?|reports?|papers?|attachments?|uploads?|manual|brief|contract|agreement|lease|policy|invoice|spreadsheet)\b/i;
 const FOLLOW_UP_WORDS = /\b(it|its|this|that|these|those|same|above)\b/i;
 
+/**
+ * Short follow-ups ("name", "and the fee?") refer to the exchange just before them. Repeating it
+ * right next to the message stops the model copying how an older, identical message was read.
+ */
+export function lastExchange(history: { role: string; content: string }[]): string {
+  const lastUser = [...history].reverse().find((m) => m.role === "user");
+  if (!lastUser) return "";
+  const i = history.lastIndexOf(lastUser);
+  const reply = history[i + 1]?.content.slice(0, 400) ?? "";
+  return `The latest message follows directly on from this exchange; resolve it against this one, not older turns:\nUser: ${lastUser.content.slice(0, 400)}\nAssistant: ${reply}\n\n`;
+}
+
 /** One small model call that rewrites, classifies and scopes the message. Never throws. */
 export async function planQuestion(
   question: string,
@@ -46,7 +58,7 @@ export async function planQuestion(
         { role: "system", content: SYSTEM },
         {
           role: "user",
-          content: `Documents: ${JSON.stringify(names)}\n\nConversation:\n${convo || "(none)"}\n\nLatest message: ${question}`,
+          content: `Documents: ${JSON.stringify(names)}\n\nConversation:\n${convo || "(none)"}\n\n${lastExchange(history)}Latest message: ${question}`,
         },
       ],
       300,
