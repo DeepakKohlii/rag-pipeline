@@ -4,6 +4,7 @@ import { chunks, documents, documentVersions } from "../db/schema.js";
 import { chunkPages } from "./chunk.js";
 import { embedPassages } from "./embed.js";
 import { parseFile, type FileKind } from "./parse.js";
+import { summarize } from "./summarize.js";
 import { IngestError } from "./types.js";
 
 type Job = { versionId: string; documentId: string; userId: string; name: string; kind: FileKind; buf: Buffer };
@@ -23,6 +24,7 @@ async function indexVersion(job: Job) {
 
     // The document name gives each chunk context ("Lease 2024: ..."), which helps retrieval.
     const vectors = await embedPassages(pieces.map((c) => `${job.name}\n\n${c.content}`));
+    const summary = await summarize(job.name, pieces);
 
     await db.transaction(async (tx) => {
       // The document may have been deleted, or replaced by a newer upload, while we worked.
@@ -53,6 +55,8 @@ async function indexVersion(job: Job) {
           status: "ready",
           pageCount: parsed.pageCount,
           chunkCount: pieces.length,
+          emptyPages: parsed.emptyPages,
+          summary,
           indexedAt: new Date(),
         })
         .where(eq(documentVersions.id, job.versionId));

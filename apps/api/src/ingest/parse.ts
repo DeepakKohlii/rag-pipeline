@@ -28,7 +28,7 @@ export async function parseFile(kind: FileKind, buf: Buffer): Promise<ParsedDocu
       ? await parsePdf(buf)
       : kind === "docx"
         ? await parseDocx(buf)
-        : { pages: [{ page: 1, text: buf.toString("utf8").replace(/\r\n/g, "\n") }], pageCount: null };
+        : { pages: [{ page: 1, text: buf.toString("utf8").replace(/\r\n/g, "\n") }], pageCount: null, emptyPages: [] };
 
   if (!doc.pages.some((p) => p.text.trim())) throw new IngestError("This document has no readable text.");
   return doc;

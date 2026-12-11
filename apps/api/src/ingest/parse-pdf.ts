@@ -37,7 +37,10 @@ export async function parsePdf(buf: Buffer): Promise<ParsedDocument> {
       "No readable text found. This looks like a scanned PDF (images only); scanned documents need OCR, which isn't supported yet.",
     );
   }
-  return { pages, pageCount: pages.length };
+  // A page with almost no text is an image (a scan) or blank. We can't read it without OCR,
+  // so record it and tell the user instead of silently answering without it.
+  const emptyPages = pages.filter((p) => p.text.replace(/\s/g, "").length < 20).map((p) => p.page);
+  return { pages, pageCount: pages.length, emptyPages };
 }
 
 function itemsToText(items: Item[]): string {

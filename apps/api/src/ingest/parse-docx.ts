@@ -9,7 +9,7 @@ export async function parseDocx(buf: Buffer): Promise<ParsedDocument> {
   } catch {
     throw new IngestError("This Word document could not be read.");
   }
-  return { pages: [{ page: 1, text: htmlToText(html) }], pageCount: null };
+  return { pages: [{ page: 1, text: htmlToText(html) }], pageCount: null, emptyPages: [] };
 }
 
 function htmlToText(html: string): string {

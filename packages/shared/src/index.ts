@@ -34,6 +34,10 @@ export type DocumentVersionDto = {
   error: string | null;
   pageCount: number | null;
   chunkCount: number | null;
+  /** Pages with no extractable text (scanned or blank); answers can't use them. */
+  emptyPages: number[];
+  /** Short AI-written overview of the document, or null if it couldn't be made. */
+  summary: string | null;
   createdAt: string;
   indexedAt: string | null;
 };

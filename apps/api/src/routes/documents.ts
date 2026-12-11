@@ -35,6 +35,8 @@ const toVersionDto = (v: VersionRow): DocumentVersionDto => ({
   error: v.error,
   pageCount: v.pageCount,
   chunkCount: v.chunkCount,
+  emptyPages: v.emptyPages,
+  summary: v.summary,
   createdAt: v.createdAt.toISOString(),
   indexedAt: v.indexedAt?.toISOString() ?? null,
 });

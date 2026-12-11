@@ -75,6 +75,8 @@ export const documentVersions = pgTable(
     error: text("error"),
     pageCount: integer("page_count"),
     chunkCount: integer("chunk_count"),
+    emptyPages: integer("empty_pages").array().notNull().default(sql`'{}'`),
+    summary: text("summary"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     indexedAt: timestamp("indexed_at", { withTimezone: true }),
   },

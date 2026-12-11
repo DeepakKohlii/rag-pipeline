@@ -2,10 +2,22 @@
 
 import type { DocumentDto, UploadResponse } from "@rag/shared";
 import { ACCEPTED_FILE_TYPES } from "@rag/shared";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { api, uploadFile } from "@/lib/api";
 
 const fmtSize = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+
+/** [3,4,5,9] -> "3–5, 9" */
+function pageRanges(pages: number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < pages.length; i++) {
+    let j = i;
+    while (pages[j + 1] === pages[j]! + 1) j++;
+    out.push(j > i ? `${pages[i]}–${pages[j]}` : `${pages[i]}`);
+    i = j;
+  }
+  return out.join(", ");
+}
 
 function StatusBadge({ doc }: { doc: DocumentDto }) {
   const s = doc.current?.status;
@@ -30,6 +42,7 @@ export function DocumentList({
 }) {
   const versionInput = useRef<HTMLInputElement>(null);
   const versionTarget = useRef<string | null>(null);
+  const [openSummary, setOpenSummary] = useState<string | null>(null);
 
   async function remove(doc: DocumentDto) {
     if (!confirm(`Delete "${doc.name}"?\n\nThe file, all its versions and everything indexed from it will be permanently removed.`)) return;
@@ -80,8 +93,29 @@ export function DocumentList({
                   </p>
                 )}
                 {v?.status === "failed" && v.error && <p className="mt-1 text-xs text-red-600">{v.error}</p>}
+                {v?.status === "ready" && v.emptyPages.length > 0 && (
+                  <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">
+                    {v.emptyPages.length === 1 ? "Page" : "Pages"} {pageRanges(v.emptyPages)} had no readable text (scanned
+                    or blank) and {v.emptyPages.length === 1 ? "was" : "were"} skipped. Answers can&apos;t use{" "}
+                    {v.emptyPages.length === 1 ? "it" : "them"}.
+                  </p>
+                )}
+                {v?.status === "ready" && v.summary && openSummary === doc.id && (
+                  <div className="mt-2 rounded bg-zinc-50 p-2 text-xs leading-relaxed text-zinc-700">
+                    <p className="whitespace-pre-line">{v.summary}</p>
+                    <p className="mt-1 text-[11px] text-zinc-400">AI-written from excerpts; check the document for details.</p>
+                  </div>
+                )}
               </div>
               <div className="mt-2 flex gap-3 text-xs">
+                {v?.status === "ready" && v.summary && (
+                  <button
+                    onClick={() => setOpenSummary(openSummary === doc.id ? null : doc.id)}
+                    className="text-zinc-600 hover:text-zinc-900 hover:underline"
+                  >
+                    {openSummary === doc.id ? "Hide overview" : "Overview"}
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     versionTarget.current = doc.id;
