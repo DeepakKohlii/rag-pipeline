@@ -93,5 +93,7 @@ export type ChatEvent =
       cited: number[];
       /** An answer that cites nothing should not be trusted. */
       unverified: boolean;
+      /** The question could mean several documents: the text asks which, these are the choices. */
+      clarify?: { documentId: string; documentName: string }[];
     }
   | { type: "error"; message: string };

@@ -4,7 +4,7 @@ import type { UploadResponse } from "@rag/shared";
 import { ACCEPTED_FILE_TYPES } from "@rag/shared";
 import { useEffect, useRef, useState } from "react";
 import { uploadFile } from "@/lib/api";
-import { filesFromDrop, filesFromInput, MAX_FILES_PER_BATCH, prepareBatch, type PickedFile } from "@/lib/collectFiles";
+import { filesFromDrop, filesFromInput, MAX_FILE_MB, MAX_FILES_PER_BATCH, prepareBatch, type PickedFile } from "@/lib/collectFiles";
 import { UploadIcon } from "./icons";
 
 export function UploadBox({ onUploaded, onError }: { onUploaded: () => void; onError: (msg: string | null) => void }) {
@@ -20,13 +20,15 @@ export function UploadBox({ onUploaded, onError }: { onUploaded: () => void; onE
 
   async function send(picked: PickedFile[]) {
     if (!picked.length) return;
-    const { upload, skipped, overCap } = prepareBatch(picked);
+    const { upload, skipped, tooLarge, overCap } = prepareBatch(picked);
     const notes: string[] = [];
     if (skipped.size) {
       const n = [...skipped.values()].reduce((a, b) => a + b, 0);
       const kinds = [...skipped.keys()].join(", ");
       notes.push(`Skipped ${n} unsupported file${n === 1 ? "" : "s"} (${kinds}). Supported: PDF, DOCX, TXT, MD.`);
     }
+    if (tooLarge.length)
+      notes.push(`Too large (over ${MAX_FILE_MB} MB), not uploaded: ${tooLarge.map((n) => `"${n}"`).join(", ")}.`);
     if (overCap) notes.push(`Only the first ${MAX_FILES_PER_BATCH} files were uploaded; ${overCap} more were left out. Upload them separately.`);
     if (!upload.length) {
       onError(notes.join("\n") || "No supported files found.");
