@@ -8,6 +8,7 @@ import {
   buildRewriteMessages,
   extractCitations,
   normalizeBrackets,
+  CHAT_MARKER,
   NOT_FOUND_MARKER,
 } from "../chat/prompt.js";
 import { retrieve, type RetrievedChunk } from "../chat/retrieve.js";
@@ -29,6 +30,7 @@ const limiter = rateLimit({
 // the question: answer "not found" without asking the model (and without sending it text).
 const MIN_SIMILARITY = 0.4;
 const NOT_FOUND_TEXT = "I couldn't find this in your documents.";
+const NO_DOCS_TEXT = "You don't have any searchable documents yet. Upload a document and wait for it to finish indexing.";
 
 chatRouter.post("/", limiter, async (req, res) => {
   const parsed = ChatRequestSchema.safeParse(req.body);
@@ -75,45 +77,46 @@ chatRouter.post("/", limiter, async (req, res) => {
       paginated: c.paginated,
       excerpt: c.content,
     }));
-    send(res, { type: "sources", sources, searchedQuery: query });
+    // Below the relevance gate nothing retrieved is about the message, so no document text is
+    // sent to the model. It still gets the message: it may be small talk, which deserves a reply.
+    const relevant = isRelevant(chunks);
+    const used = relevant ? chunks : [];
+    send(res, { type: "sources", sources: relevant ? sources : [], searchedQuery: query });
 
-    if (!isRelevant(chunks)) {
-      const text = chunks.length
-        ? NOT_FOUND_TEXT
-        : "You don't have any searchable documents yet. Upload a document and wait for it to show as Ready.";
-      send(res, { type: "token", text });
-      send(res, { type: "done", notFound: true, cited: [], unverified: false });
-      return void res.end();
-    }
-
-    // Hold back the first few characters so the not-found marker never reaches the user.
+    // Hold back the start of the reply until we know whether it opens with a marker.
+    const markers = [NOT_FOUND_MARKER, CHAT_MARKER];
     let answer = "";
     let pending = "";
-    let decided = false;
-    let notFound = false;
-    for await (const raw of stream(buildAnswerMessages(query, chunks, { overview }), abort.signal)) {
+    let mode: "answer" | "notFound" | "chat" | null = null;
+    const emit = (text: string) => {
+      if (!text) return;
+      // With no documents at all, a "not found" reply is better replaced by what to do next.
+      if (mode === "notFound" && !docs.length) return;
+      send(res, { type: "token", text });
+    };
+    const decide = (final: boolean) => {
+      const trimmed = pending.trimStart();
+      if (!final && markers.some((m) => trimmed.length < m.length && m.startsWith(trimmed))) return false;
+      const marker = markers.find((m) => trimmed.startsWith(m));
+      mode = marker === NOT_FOUND_MARKER ? "notFound" : marker === CHAT_MARKER ? "chat" : "answer";
+      emit(marker ? trimmed.slice(marker.length).trimStart() : pending);
+      return true;
+    };
+    for await (const raw of stream(buildAnswerMessages(query, used, { overview: overview && relevant }), abort.signal)) {
       const piece = normalizeBrackets(raw);
       answer += piece;
-      if (decided) {
-        send(res, { type: "token", text: piece });
-        continue;
+      if (mode) emit(piece);
+      else {
+        pending += piece;
+        decide(false);
       }
-      pending += piece;
-      const trimmed = pending.trimStart();
-      if (trimmed.length < NOT_FOUND_MARKER.length && NOT_FOUND_MARKER.startsWith(trimmed)) continue;
-      decided = true;
-      notFound = trimmed.startsWith(NOT_FOUND_MARKER);
-      const visible = notFound ? trimmed.slice(NOT_FOUND_MARKER.length).trimStart() : pending;
-      if (visible) send(res, { type: "token", text: visible });
     }
-    if (!decided) {
-      notFound = pending.trimStart().startsWith(NOT_FOUND_MARKER);
-      const visible = notFound ? pending.trimStart().slice(NOT_FOUND_MARKER.length).trim() : pending;
-      send(res, { type: "token", text: visible || NOT_FOUND_TEXT });
-    }
+    if (!mode) decide(true);
+    if (mode === "notFound" && !docs.length) send(res, { type: "token", text: NO_DOCS_TEXT });
+    else if (!answer.replace(/\[\[[A-Z_]+\]\]/g, "").trim()) send(res, { type: "token", text: NOT_FOUND_TEXT });
 
-    const cited = extractCitations(answer, sources.length);
-    send(res, { type: "done", notFound, cited, unverified: !notFound && cited.length === 0 });
+    const cited = mode === "answer" ? extractCitations(answer, used.length) : [];
+    send(res, { type: "done", notFound: mode === "notFound", cited, unverified: mode === "answer" && cited.length === 0 });
     res.end();
   } catch (err) {
     if (abort.signal.aborted) return;
