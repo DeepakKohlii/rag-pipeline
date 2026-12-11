@@ -272,7 +272,7 @@ Part numbers like "NW-1187" were the hardest case. The full-text parser splits t
 
 ## AI setup
 
-An AI coding assistant was used during development. Every change was reviewed and tested in the browser before it was committed.
+**Instructions for the coding assistant:** [`CLAUDE.md`](CLAUDE.md) covers commands, project layout, the rules the code must keep (privacy in SQL, current versions only, cite or say not found), how to check a change, and conventions.
 
 **The app's own prompts** are in code, so they're versioned and reviewable:
 
