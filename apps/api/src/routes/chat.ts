@@ -2,16 +2,16 @@ import { ChatRequestSchema, type ChatEvent, type SourceDto } from "@rag/shared";
 import { Router, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { requireAuth } from "../auth/middleware.js";
-import { complete, LlmError, stream } from "../chat/groq.js";
+import { LlmError, stream } from "../chat/groq.js";
 import {
   buildAnswerMessages,
-  buildRewriteMessages,
   extractCitations,
   normalizeBrackets,
   CHAT_MARKER,
   NOT_FOUND_MARKER,
 } from "../chat/prompt.js";
 import { retrieve, type RetrievedChunk } from "../chat/retrieve.js";
+import { planQuestion } from "../chat/plan.js";
 import { isOverviewQuestion, mentionedDocuments, readyDocuments, sampleDocuments } from "../chat/scope.js";
 
 export const chatRouter = Router();
@@ -47,23 +47,28 @@ chatRouter.post("/", limiter, async (req, res) => {
   res.on("close", () => abort.abort());
 
   try {
-    const query = history.length ? (await complete(buildRewriteMessages(question, history), 200)) || question : question;
     const userId = req.user!.id;
     const isRelevant = (cs: RetrievedChunk[]) => cs.some((c) => c.similarity >= MIN_SIMILARITY || c.keywordHit);
-
-    // A question that names a document ("summarize 2016904.pdf", "fees in the lease") is
-    // answered from that document only, unless the caller already chose documents.
     const docs = await readyDocuments(userId);
-    const named = documentIds.length ? [] : mentionedDocuments(query, docs).map((d) => d.id);
-    const scope = documentIds.length ? documentIds : named;
-    const overview = isOverviewQuestion(query);
 
-    let chunks: RetrievedChunk[];
-    if (overview && (scope.length || (docs.length > 0 && docs.length <= 6))) {
+    // One small model call works out what the message is: a specific question, a request for an
+    // overview, or small talk; which document it means; and a standalone version for search.
+    // If that call fails, fall back to simple name and phrase matching.
+    const plan = docs.length ? await planQuestion(question, history, docs) : null;
+    const query = plan?.query ?? question;
+    const kind = plan?.kind ?? (isOverviewQuestion(question) ? "overview" : "document");
+    const named = documentIds.length ? [] : (plan?.documentIds ?? mentionedDocuments(question, docs).map((d) => d.id));
+    const scope = documentIds.length ? documentIds : named;
+    const overview = kind === "overview";
+
+    let chunks: RetrievedChunk[] = [];
+    if (kind === "chat") {
+      // Small talk: no search, and no document text goes to the model.
+    } else if (overview && (scope.length || docs.length <= 8)) {
       chunks = await sampleDocuments(userId, scope.length ? scope : docs.map((d) => d.id));
     } else {
       chunks = await retrieve(userId, query, { documentIds: scope, limit: 8 });
-      // A name match can be accidental ("policy" in a question vs policy.docx): widen if it found nothing.
+      // A name match can be wrong ("policy" in a question vs policy.docx): widen if it found nothing.
       if (named.length && !isRelevant(chunks)) chunks = await retrieve(userId, query, { limit: 8 });
     }
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { MeResponse } from "@rag/shared";
-import { api } from "@/lib/api";
+import { api, ApiRequestError } from "@/lib/api";
 import { Logo } from "./icons";
 
 type Mode = "login" | "signup";
@@ -33,7 +33,8 @@ const inputCls =
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; code?: string } | null>(null);
+  const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [show, setShow] = useState(false);
   const c = copy[mode];
@@ -50,7 +51,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
       });
       router.replace("/app");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(
+        err instanceof ApiRequestError
+          ? { message: err.message, code: err.code }
+          : { message: err instanceof Error ? err.message : "Something went wrong" },
+      );
       setPending(false);
     }
   }
@@ -72,7 +77,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
           <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               Email
-              <input name="email" type="email" required autoComplete="email" placeholder="you@company.com" className={inputCls} />
+              <input
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputCls}
+              />
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               Password
@@ -97,7 +111,15 @@ export function AuthForm({ mode }: { mode: Mode }) {
             </label>
             {error && (
               <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {error}
+                {error.message}
+                {error.code === "no_account" && (
+                  <>
+                    {" "}
+                    <Link href="/signup" className="font-medium underline underline-offset-2">
+                      Create an account
+                    </Link>
+                  </>
+                )}
               </p>
             )}
             <button

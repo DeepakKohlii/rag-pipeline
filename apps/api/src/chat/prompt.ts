@@ -34,22 +34,6 @@ export function buildAnswerMessages(question: string, chunks: RetrievedChunk[], 
   ];
 }
 
-/** Turn a follow-up ("and the fee for that?") into a standalone search query. */
-export function buildRewriteMessages(question: string, history: { role: string; content: string }[]): LlmMessage[] {
-  const convo = history
-    .slice(-6)
-    .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 1200)}`)
-    .join("\n");
-  return [
-    {
-      role: "system",
-      content:
-        "Rewrite the user's latest question as one standalone question that can be understood without the conversation. Keep names, numbers and terms exactly. If it refers to \"this document\", \"this pdf\", \"it\" or similar, replace that with the document's file name from the conversation (assistant turns list their sources). If it is already standalone, return it unchanged. Output only the question.",
-    },
-    { role: "user", content: `Conversation:\n${convo}\n\nLatest question: ${question}` },
-  ];
-}
-
 /** Source numbers cited in the answer, e.g. "[1][3]" or "[2, 4]". Out-of-range numbers are dropped. */
 export function extractCitations(answer: string, sourceCount: number): number[] {
   const nums = new Set<number>();

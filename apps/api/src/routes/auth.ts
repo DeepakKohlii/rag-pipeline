@@ -23,9 +23,6 @@ const credentialLimiter = rateLimit({
   message: { error: "Too many attempts, try again later" },
 });
 
-// Used to keep login timing similar whether or not the email exists.
-const DUMMY_HASH = await hash("not-a-real-password");
-
 authRouter.post("/signup", credentialLimiter, async (req, res) => {
   const parsed = SignupSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -66,9 +63,15 @@ authRouter.post("/login", credentialLimiter, async (req, res) => {
     .where(eq(rawSql`lower(${users.email})`, email))
     .limit(1);
 
-  const ok = await verify(user?.passwordHash ?? DUMMY_HASH, parsed.data.password);
-  if (!user || !ok) {
-    res.status(401).json({ error: "Invalid email or password" });
+  // Saying which part is wrong reveals whether an email is registered. Sign-up already reveals
+  // that ("account already exists"), so hiding it here would only cost usability; the rate
+  // limit above is what slows down anyone probing for accounts.
+  if (!user) {
+    res.status(401).json({ error: "No account found with this email. Create one to get started.", code: "no_account" });
+    return;
+  }
+  if (!(await verify(user.passwordHash, parsed.data.password))) {
+    res.status(401).json({ error: "Incorrect password. Try again.", code: "wrong_password" });
     return;
   }
 

@@ -4,6 +4,7 @@ export class ApiRequestError extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: string,
   ) {
     super(message);
   }
@@ -16,8 +17,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as ApiError | null;
-    throw new ApiRequestError(body?.error ?? `Request failed (${res.status})`, res.status);
+    const body = (await res.json().catch(() => null)) as (ApiError & { code?: string }) | null;
+    throw new ApiRequestError(body?.error ?? `Request failed (${res.status})`, res.status, body?.code);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }

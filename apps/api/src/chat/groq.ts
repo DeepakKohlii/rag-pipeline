@@ -41,8 +41,13 @@ async function request(body: object, signal?: AbortSignal): Promise<Response> {
 
 const baseParams = { temperature: 0.1, reasoning_effort: "low", include_reasoning: false };
 
-export async function complete(messages: LlmMessage[], maxTokens = 300): Promise<string> {
-  const res = await request({ ...baseParams, messages, max_completion_tokens: maxTokens });
+export async function complete(messages: LlmMessage[], maxTokens = 300, opts: { json?: boolean } = {}): Promise<string> {
+  const res = await request({
+    ...baseParams,
+    messages,
+    max_completion_tokens: maxTokens,
+    ...(opts.json ? { response_format: { type: "json_object" } } : {}),
+  });
   const json = (await res.json()) as { choices: { message: { content: string | null } }[] };
   return json.choices[0]?.message.content?.trim() ?? "";
 }
