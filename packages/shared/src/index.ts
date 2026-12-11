@@ -51,3 +51,43 @@ export type DocumentDetailResponse = { document: DocumentDto; versions: Document
 export type UploadResponse = { document: DocumentDto; unchanged: boolean };
 
 export const ACCEPTED_FILE_TYPES = [".pdf", ".docx", ".txt", ".md"] as const;
+
+// ---------- chat ----------
+export const ChatRequestSchema = z.object({
+  question: z.string().trim().min(1, "Ask a question").max(2000, "Question is too long"),
+  /** Previous turns, oldest first; used only to understand follow-up questions. */
+  history: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(8000) }))
+    .max(20)
+    .default([]),
+  /** Limit the search to these documents; empty means all of the user's documents. */
+  documentIds: z.array(z.uuid()).max(100).default([]),
+});
+export type ChatRequest = z.input<typeof ChatRequestSchema>;
+
+export type SourceDto = {
+  /** The number the answer cites, as in [1]. */
+  n: number;
+  documentId: string;
+  documentName: string;
+  version: number;
+  pageStart: number;
+  pageEnd: number;
+  paginated: boolean;
+  excerpt: string;
+};
+
+/** Server-sent events emitted by POST /chat, in order: sources, token*, done | error. */
+export type ChatEvent =
+  | { type: "sources"; sources: SourceDto[]; searchedQuery: string }
+  | { type: "token"; text: string }
+  | {
+      type: "done";
+      /** The documents don't contain the answer; the text explains what is missing. */
+      notFound: boolean;
+      /** Source numbers the answer actually cites (invalid citations removed). */
+      cited: number[];
+      /** An answer that cites nothing should not be trusted. */
+      unverified: boolean;
+    }
+  | { type: "error"; message: string };
