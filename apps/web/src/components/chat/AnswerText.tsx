@@ -109,11 +109,13 @@ function Table({ lines, sourceCount, onCite }: { lines: string[]; sourceCount: n
 }
 
 function Inline({ text, sourceCount, onCite }: { text: string; sourceCount: number; onCite: (n: number) => void }) {
-  const parts = text.split(/(\*\*[^*]+\*\*|\[\d+(?:\s*,\s*\d+)*\])/g);
+  // **bold**, *italic* (asterisks only: underscores appear in file names) and [n] citations.
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\s](?:[^*]*[^*\s])?\*|\[\d+(?:\s*,\s*\d+)*\])/g);
   return (
     <>
       {parts.map((part, i) => {
         if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
+        if (/^\*[^*\s](?:[^*]*[^*\s])?\*$/.test(part)) return <em key={i}>{part.slice(1, -1)}</em>;
         const cite = part.match(/^\[(\d+(?:\s*,\s*\d+)*)\]$/);
         if (cite) {
           return (

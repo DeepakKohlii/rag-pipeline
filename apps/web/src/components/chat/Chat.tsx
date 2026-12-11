@@ -7,7 +7,7 @@ import { AnswerText } from "./AnswerText";
 import { SourcePanel } from "./SourcePanel";
 import { pagesLabel, type SourceState } from "./sourceLabel";
 import type { AssistantMessage, ChatMessage } from "./types";
-import { AlertIcon, ArrowRightIcon, ArrowUpIcon, QuoteIcon, StopIcon } from "../icons";
+import { AlertIcon, ArrowRightIcon, ArrowUpIcon, FileIcon, QuoteIcon, StopIcon } from "../icons";
 
 const uid = () => Math.random().toString(36).slice(2);
 
@@ -45,7 +45,7 @@ export function Chat({ documents }: { documents: DocumentDto[] }) {
   const patch = (id: string, f: (m: AssistantMessage) => Partial<AssistantMessage>) =>
     setMessages((ms) => ms.map((m) => (m.id === id && m.role === "assistant" ? { ...m, ...f(m) } : m)));
 
-  async function ask(question: string) {
+  async function ask(question: string, pick?: { documentId: string; documentName: string }) {
     const q = question.trim();
     if (!q || busy) return;
     const history = messages
@@ -60,8 +60,8 @@ export function Chat({ documents }: { documents: DocumentDto[] }) {
     const answerId = uid();
     setMessages((ms) => [
       ...ms,
-      { id: uid(), role: "user", content: q },
-      { id: answerId, role: "assistant", content: "", sources: [], cited: [], notFound: false, unverified: false, streaming: true },
+      { id: uid(), role: "user", content: q, scope: pick?.documentName },
+      { id: answerId, role: "assistant", question: q, content: "", sources: [], cited: [], notFound: false, unverified: false, streaming: true },
     ]);
     setInput("");
     setOpen(null);
@@ -69,11 +69,17 @@ export function Chat({ documents }: { documents: DocumentDto[] }) {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {
-      for await (const ev of streamChat({ question: q, history }, ctrl.signal)) {
+      for await (const ev of streamChat({ question: q, history, documentIds: pick ? [pick.documentId] : [] }, ctrl.signal)) {
         if (ev.type === "sources") patch(answerId, () => ({ sources: ev.sources }));
         else if (ev.type === "token") patch(answerId, (m) => ({ content: m.content + ev.text }));
         else if (ev.type === "done")
-          patch(answerId, () => ({ cited: ev.cited, notFound: ev.notFound, unverified: ev.unverified, streaming: false }));
+          patch(answerId, () => ({
+            cited: ev.cited,
+            notFound: ev.notFound,
+            unverified: ev.unverified,
+            clarify: ev.clarify,
+            streaming: false,
+          }));
         else if (ev.type === "error") patch(answerId, () => ({ error: ev.message, streaming: false }));
       }
     } catch (e) {
@@ -129,10 +135,11 @@ export function Chat({ documents }: { documents: DocumentDto[] }) {
             <div className="mx-auto max-w-3xl space-y-8 py-8">
               {messages.map((m) =>
                 m.role === "user" ? (
-                  <div key={m.id} className="flex justify-end">
+                  <div key={m.id} className="flex flex-col items-end gap-1">
                     <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-zinc-950 px-4 py-2.5 text-sm leading-relaxed text-white">
                       {m.content}
                     </p>
+                    {m.scope && <span className="text-[11px] text-zinc-400">in {m.scope}</span>}
                   </div>
                 ) : (
                   <Answer
@@ -141,6 +148,7 @@ export function Chat({ documents }: { documents: DocumentDto[] }) {
                     sourceState={sourceState}
                     activeN={open?.msgId === m.id ? open.n : null}
                     onCite={(n) => setOpen({ msgId: m.id, n })}
+                    onPick={busy ? undefined : (d) => void ask(m.question, d)}
                   />
                 ),
               )}
@@ -221,11 +229,13 @@ function Answer({
   sourceState,
   activeN,
   onCite,
+  onPick,
 }: {
   m: AssistantMessage;
   sourceState: (s: SourceDto) => SourceState;
   activeN: number | null;
   onCite: (n: number) => void;
+  onPick?: (d: { documentId: string; documentName: string }) => void;
 }) {
   const cited = m.sources.filter((s) => m.cited.includes(s.n));
   return (
@@ -253,6 +263,21 @@ function Answer({
               {m.sources.length ? "Reading sources" : "Searching your documents"}
             </p>
           )
+        )}
+        {m.clarify && m.clarify.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {m.clarify.map((d) => (
+              <button
+                key={d.documentId}
+                disabled={!onPick}
+                onClick={() => onPick?.(d)}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950 disabled:opacity-50"
+              >
+                <FileIcon width={13} height={13} className="shrink-0 text-zinc-400" />
+                <span className="truncate">{d.documentName}</span>
+              </button>
+            ))}
+          </div>
         )}
         {m.error && (
           <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{m.error}</p>

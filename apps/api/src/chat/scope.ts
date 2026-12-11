@@ -69,3 +69,29 @@ export async function sampleDocuments(userId: string, documentIds: string[], tot
     score: 1,
   }));
 }
+
+/** Every document of the user with its current version's details, for questions about the library itself. */
+export async function libraryOverview(userId: string): Promise<string> {
+  const rows = await sql`
+    select d.name, v.version, v.status, v.page_count, v.size_bytes, v.chunk_count,
+           coalesce(array_length(v.empty_pages, 1), 0) as skipped, d.created_at, v.created_at as version_at
+    from documents d left join document_versions v on v.id = d.current_version_id
+    where d.user_id = ${userId}
+    order by d.created_at`;
+  if (!rows.length) return "The user has no documents.";
+  return rows
+    .map((r) => {
+      const parts = [
+        `type ${String(r.name).split(".").pop()?.toUpperCase() ?? "?"}`,
+        `version ${r.version}`,
+        r.status === "processing" ? "still indexing" : r.status === "failed" ? "failed to index" : "ready",
+        r.page_count != null ? `${r.page_count} pages` : null,
+        `${Math.max(1, Math.round(Number(r.size_bytes) / 1024))} KB`,
+        Number(r.skipped) ? `${r.skipped} unreadable page(s) skipped` : null,
+        `first uploaded ${new Date(r.created_at).toISOString().slice(0, 10)}`,
+        r.version > 1 ? `current version uploaded ${new Date(r.version_at).toISOString().slice(0, 10)}` : null,
+      ].filter(Boolean);
+      return `- ${r.name}: ${parts.join(", ")}`;
+    })
+    .join("\n");
+}

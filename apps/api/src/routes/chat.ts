@@ -5,6 +5,7 @@ import { requireAuth } from "../auth/middleware.js";
 import { LlmError, stream } from "../chat/groq.js";
 import {
   buildAnswerMessages,
+  buildLibraryMessages,
   extractCitations,
   normalizeBrackets,
   CHAT_MARKER,
@@ -12,7 +13,7 @@ import {
 } from "../chat/prompt.js";
 import { retrieve, type RetrievedChunk } from "../chat/retrieve.js";
 import { planQuestion } from "../chat/plan.js";
-import { isOverviewQuestion, mentionedDocuments, readyDocuments, sampleDocuments } from "../chat/scope.js";
+import { isOverviewQuestion, libraryOverview, mentionedDocuments, readyDocuments, sampleDocuments } from "../chat/scope.js";
 
 export const chatRouter = Router();
 chatRouter.use(requireAuth);
@@ -55,8 +56,37 @@ chatRouter.post("/", limiter, async (req, res) => {
     // overview, or small talk; which document it means; and a standalone version for search.
     // If that call fails, fall back to simple name and phrase matching.
     const plan = docs.length ? await planQuestion(question, history, docs) : null;
+    // Asking which document beats guessing. Only when the user hasn't already picked documents,
+    // and only when more than one candidate really exists.
+    if (plan?.kind === "clarify" && !documentIds.length) {
+      const candidates = plan.documentIds.length >= 2 ? docs.filter((d) => plan.documentIds.includes(d.id)) : docs;
+      if (candidates.length >= 2) {
+        send(res, { type: "sources", sources: [], searchedQuery: plan.query });
+        send(res, { type: "token", text: plan.clarification || "Which document do you mean?" });
+        send(res, {
+          type: "done",
+          notFound: false,
+          cited: [],
+          unverified: false,
+          clarify: candidates.slice(0, 12).map((d) => ({ documentId: d.id, documentName: d.name })),
+        });
+        return void res.end();
+      }
+    }
     const query = plan?.query ?? question;
-    const kind = plan?.kind ?? (isOverviewQuestion(question) ? "overview" : "document");
+
+    if (plan?.kind === "library") {
+      send(res, { type: "sources", sources: [], searchedQuery: query });
+      for await (const piece of stream(buildLibraryMessages(query, await libraryOverview(userId), history), abort.signal)) {
+        send(res, { type: "token", text: piece });
+      }
+      send(res, { type: "done", notFound: false, cited: [], unverified: false });
+      return void res.end();
+    }
+    // A "clarify" that needed no question (one candidate, or the user already picked a document)
+    // is answered from that document: as an overview, or by search for a specific question.
+    const kind =
+      plan && plan.kind !== "clarify" ? plan.kind : isOverviewQuestion(query) || /\b(explain|describe)\b/i.test(query) ? "overview" : "document";
     const named = documentIds.length ? [] : (plan?.documentIds ?? mentionedDocuments(question, docs).map((d) => d.id));
     const scope = documentIds.length ? documentIds : named;
     const overview = kind === "overview";
