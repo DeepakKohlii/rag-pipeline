@@ -32,7 +32,8 @@ _TBD_
 _TBD_
 
 ## Not built (and why)
-_TBD_
+
+- **OCR for scanned PDFs.** Scanned pages are images with no text layer; these uploads are rejected with a clear "looks scanned" message instead of being indexed badly. Doing OCR in-process (tesseract.js) on the free-tier API server would take roughly 30–60 s per page and strain its 512 MB of memory, and OCR loses table structure, which makes table answers unreliable. Hosted OCR is fast but sends page images of private documents to a third party. Planned for a later version: OCR only for pages without text, with a page cap and a "from OCR, verify against the original" note on those citations.
 
 ## Biggest risks
 _TBD_
