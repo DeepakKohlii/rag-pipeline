@@ -24,6 +24,17 @@ export function AnswerText({
     <div className="space-y-3">
       {blocks.map((block, i) => {
         const lines = block.split("\n").filter((l) => l.trim());
+        const heading = lines.length === 1 && lines[0]!.match(/^\s*#{1,6}\s+(.*)$/);
+        if (heading) {
+          return (
+            <p key={i} className="pt-1 font-semibold text-zinc-950">
+              <Inline text={heading[1]!.replace(/\*\*/g, "")} sourceCount={sourceCount} onCite={onCite} />
+            </p>
+          );
+        }
+        if (lines.length >= 2 && lines.every((l) => l.trim().startsWith("|"))) {
+          return <Table key={i} lines={lines} sourceCount={sourceCount} onCite={onCite} />;
+        }
         const isList = lines.length > 0 && lines.every((l) => /^\s*([-*•]|\d+\.)\s+/.test(l));
         if (isList) {
           return (
@@ -47,6 +58,52 @@ export function AnswerText({
           </p>
         );
       })}
+    </div>
+  );
+}
+
+const splitRow = (l: string) =>
+  l
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map((c) => c.trim());
+
+/** Markdown tables, rendered as real tables. Cells may contain <br> line breaks; nothing else is HTML. */
+function Table({ lines, sourceCount, onCite }: { lines: string[]; sourceCount: number; onCite: (n: number) => void }) {
+  const rows = lines.filter((l) => !/^\s*\|?[\s:|-]+\|?\s*$/.test(l)).map(splitRow);
+  const [head, ...body] = rows;
+  const cell = (c: string) =>
+    c.split(/<br\s*\/?>/i).map((part, k) => (
+      <Fragment key={k}>
+        {k > 0 && <br />}
+        <Inline text={part} sourceCount={sourceCount} onCite={onCite} />
+      </Fragment>
+    ));
+  return (
+    <div className="scroll-thin overflow-x-auto rounded-lg border border-zinc-200">
+      <table className="w-full border-collapse text-left text-[13px]">
+        <thead className="bg-zinc-50">
+          <tr>
+            {head!.map((c, j) => (
+              <th key={j} className="border-b border-zinc-200 px-3 py-2 font-medium text-zinc-900">
+                {cell(c)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {body.map((r, j) => (
+            <tr key={j} className="border-b border-zinc-100 last:border-0">
+              {r.map((c, k) => (
+                <td key={k} className="px-3 py-2 align-top">
+                  {cell(c)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

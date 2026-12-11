@@ -51,7 +51,12 @@ export function Chat({ documents }: { documents: DocumentDto[] }) {
     const history = messages
       .filter((m) => m.role === "user" || (!m.error && !m.streaming))
       .slice(-6)
-      .map((m) => ({ role: m.role, content: m.content }));
+      .map((m) => {
+        if (m.role === "user") return { role: m.role, content: m.content };
+        // Name the documents an answer drew on, so a follow-up like "summarize this pdf" can be resolved.
+        const names = [...new Set(m.sources.filter((x) => m.cited.includes(x.n)).map((x) => x.documentName))];
+        return { role: m.role, content: `${m.content.slice(0, 7000)}${names.length ? `\n\n(Sources: ${names.join(", ")})` : ""}` };
+      });
     const answerId = uid();
     setMessages((ms) => [
       ...ms,
