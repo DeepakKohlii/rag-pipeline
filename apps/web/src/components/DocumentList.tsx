@@ -25,7 +25,7 @@ export function DocumentList({
   onError,
 }: {
   documents: DocumentDto[];
-  onChange: () => void;
+  onChange: (deletedId?: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const versionInput = useRef<HTMLInputElement>(null);
@@ -35,7 +35,7 @@ export function DocumentList({
     if (!confirm(`Delete "${doc.name}"?\n\nThe file, all its versions and everything indexed from it will be permanently removed.`)) return;
     try {
       await api(`/documents/${doc.id}`, { method: "DELETE" });
-      onChange();
+      onChange(doc.id);
     } catch (e) {
       onError(e instanceof Error ? e.message : "Delete failed");
     }
@@ -56,7 +56,7 @@ export function DocumentList({
   }
 
   if (!documents.length) {
-    return <p className="py-10 text-center text-sm text-zinc-500">No documents yet. Upload one to get started.</p>;
+    return <p className="py-6 text-center text-sm text-zinc-500">No documents yet.</p>;
   }
 
   return (
@@ -66,33 +66,32 @@ export function DocumentList({
         {documents.map((doc) => {
           const v = doc.current;
           return (
-            <li key={doc.id} className="flex items-start justify-between gap-4 p-4">
-              <div className="min-w-0 flex-1">
+            <li key={doc.id} className="p-3">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="truncate font-medium">{doc.name}</span>
                   <StatusBadge doc={doc} />
                 </div>
                 {v && (
                   <p className="mt-1 text-xs text-zinc-500">
-                    Version {v.version} · {fmtSize(v.sizeBytes)}
+                    v{v.version} · {fmtSize(v.sizeBytes)}
                     {v.pageCount != null && ` · ${v.pageCount} page${v.pageCount === 1 ? "" : "s"}`}
-                    {v.chunkCount != null && ` · ${v.chunkCount} passage${v.chunkCount === 1 ? "" : "s"} indexed`}
-                    {` · uploaded ${new Date(v.createdAt).toLocaleString()}`}
+                    {v.chunkCount != null && ` · ${v.chunkCount} passage${v.chunkCount === 1 ? "" : "s"}`}
                   </p>
                 )}
                 {v?.status === "failed" && v.error && <p className="mt-1 text-xs text-red-600">{v.error}</p>}
               </div>
-              <div className="flex shrink-0 gap-2 text-sm">
+              <div className="mt-2 flex gap-3 text-xs">
                 <button
                   onClick={() => {
                     versionTarget.current = doc.id;
                     versionInput.current?.click();
                   }}
-                  className="rounded-md border border-zinc-300 px-2.5 py-1 hover:bg-zinc-50"
+                  className="text-zinc-600 hover:text-zinc-900 hover:underline"
                 >
-                  New version
+                  Upload new version
                 </button>
-                <button onClick={() => remove(doc)} className="rounded-md border border-zinc-300 px-2.5 py-1 text-red-600 hover:bg-red-50">
+                <button onClick={() => remove(doc)} className="text-red-600 hover:underline">
                   Delete
                 </button>
               </div>

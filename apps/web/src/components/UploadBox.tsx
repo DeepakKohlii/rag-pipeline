@@ -41,7 +41,7 @@ export function UploadBox({ onUploaded, onError }: { onUploaded: () => void; onE
         setDrag(false);
         void send(e.dataTransfer.files);
       }}
-      className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed p-8 text-center text-sm transition ${
+      className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed p-5 text-center text-sm transition ${
         drag ? "border-zinc-900 bg-zinc-50" : "border-zinc-300 hover:border-zinc-400"
       }`}
     >
@@ -57,7 +57,7 @@ export function UploadBox({ onUploaded, onError }: { onUploaded: () => void; onE
         }}
       />
       <span className="font-medium">{busy ? "Uploading…" : "Drop files here or click to upload"}</span>
-      <span className="text-zinc-500">PDF, Word (.docx), .txt or .md · up to 20 MB · same name replaces the old version</span>
+      <span className="text-xs text-zinc-500">PDF, .docx, .txt, .md · max 20 MB<br />Same file name replaces the old version</span>
     </label>
   );
 }
