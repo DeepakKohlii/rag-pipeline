@@ -24,10 +24,16 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** Multipart upload (no JSON content-type: the browser sets the boundary). */
-export async function uploadFile<T>(path: string, file: File, fields: Record<string, string> = {}): Promise<T> {
+export async function uploadFile<T>(
+  path: string,
+  file: File,
+  fields: Record<string, string> = {},
+  /** Document name to use instead of the file's own name. */
+  name?: string,
+): Promise<T> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
-  form.append("file", file);
+  form.append("file", file, name ?? file.name);
   const res = await fetch(`/api${path}`, { method: "POST", body: form, credentials: "include" });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiError | null;
